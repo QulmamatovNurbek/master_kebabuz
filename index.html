@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Master Food - Yetkazib Berish</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700&display=swap');
+        
+        body {
+            font-family: 'Montserrat', sans-serif;
+            background-color: #f3f4f6;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* Master Kebab Brand Red */
+        .bg-brand { background-color: #D32F2F; }
+        .text-brand { color: #D32F2F; }
+        .border-brand { border-color: #D32F2F; }
+        
+        /* Hide scrollbar for category list */
+        .hide-scroll::-webkit-scrollbar {
+            display: none;
+        }
+        .hide-scroll {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+
+        .item-card {
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .item-card:active {
+            transform: scale(0.98);
+        }
+
+        .plus-minus-btn:active {
+            background-color: #b71c1c;
+        }
+
+        /* Sticky Bottom Cart Animation */
+        #cart-bar {
+            transition: transform 0.3s ease-in-out;
+        }
+    </style>
+</head>
+<body class="pb-24">
+
+    <!-- Header Section -->
+    <header class="bg-brand text-white sticky top-0 z-50 shadow-md">
+        <div class="p-4 flex justify-between items-center">
+            <div>
+                <h1 class="text-2xl font-bold tracking-wide">MASTER <span class="text-yellow-400">FOOD</span></h1>
+                <p class="text-xs text-red-100 opacity-90">Mazali va tez yetkazib berish</p>
+            </div>
+            <div class="bg-white/20 p-2 rounded-full backdrop-blur-sm">
+                <i class="fas fa-motorcycle text-xl"></i>
+            </div>
+        </div>
+
+        <!-- Categories Scroll -->
+        <div class="px-2 pb-3 overflow-x-auto hide-scroll flex gap-2" id="category-container">
+            <!-- Categories will be injected here JS -->
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="p-4" id="products-container">
+        <!-- Products will be injected here by JS -->
+    </main>
+
+    <!-- Floating Cart Bar (Hidden by default) -->
+    <div id="cart-bar" class="fixed bottom-4 left-4 right-4 bg-white rounded-2xl shadow-2xl transform translate-y-[150%] z-40 p-4 border border-gray-100 flex items-center justify-between">
+        <div class="flex flex-col">
+            <span class="text-xs text-gray-500">Umumiy hisob:</span>
+            <span class="text-xl font-bold text-gray-800" id="total-price">0 so'm</span>
+        </div>
+        <button onclick="openCheckout()" class="bg-brand text-white px-8 py-3 rounded-xl font-bold shadow-lg shadow-red-500/30 flex items-center gap-2 active:scale-95 transition-transform">
+            Buyurtma
+            <i class="fas fa-arrow-right"></i>
+        </button>
+    </div>
+
+    <!-- Checkout Modal -->
+    <div id="checkout-modal" class="fixed inset-0 bg-black/50 z-50 hidden flex items-end sm:items-center justify-center backdrop-blur-sm">
+        <div class="bg-white w-full sm:w-[400px] rounded-t-3xl sm:rounded-2xl p-6 transform transition-transform duration-300 translate-y-full sm:translate-y-0" id="modal-content">
+            <div class="flex justify-between items-center mb-6">
+                <h2 class="text-xl font-bold text-gray-800">Buyurtmani tasdiqlash</h2>
+                <button onclick="closeCheckout()" class="text-gray-400 hover:text-gray-600">
+                    <i class="fas fa-times text-xl"></i>
+                </button>
+            </div>
+
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-600 mb-1">Ismingiz</label>
+                    <input type="text" id="userName" placeholder="Ismingizni kiriting" class="w-full bg-gray-50 border border-gray-200 rounded-xl p-3 focus:outline-none focus:border-brand focus:ring-1 focus:ring-brand transition-colors">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-600 mb-1">Telefon raqam</label>
+                    <input type="tel" id="userPhone" placeholder="+998 90 123 45 67" class="w-full bg-gray-50 border border-gray-200 rounded-xl p-3 focus:outline-none focus:border-brand focus:ring-1 focus:ring-brand transition-colors">
+                </div>
+                
+                <div class="bg-yellow-50 p-3 rounded-xl border border-yellow-100">
+                    <h3 class="font-semibold text-gray-800 mb-2">Buyurtma tarkibi:</h3>
+                    <ul id="cart-summary" class="text-sm text-gray-600 space-y-1 max-h-32 overflow-y-auto">
+                        <!-- Summary items -->
+                    </ul>
+                </div>
+            </div>
+
+            <button onclick="sendOrder()" class="w-full bg-brand text-white font-bold py-4 rounded-xl mt-6 shadow-lg shadow-red-500/30 active:scale-95 transition-transform">
+                TASDIQLASH
+            </button>
+        </div>
+    </div>
+
+    <script>
+        const tg = window.Telegram.WebApp;
+        tg.ready();
+        tg.expand(); // Full screen
+
+        // --- DATA ---
+        const categories = [
+            { id: 'all', name: 'Barchasi', icon: 'fa-utensils' },
+            { id: 'lavash', name: 'Lavash', icon: 'fa-bread-slice' },
+            { id: 'donar', name: 'Donar', icon: 'fa-hamburger' },
+            { id: 'burger', name: 'Burger', icon: 'fa-cheeseburger' },
+            { id: 'pizza', name: 'Pizza', icon: 'fa-pizza-slice' },
+            { id: 'drink', name: 'Ichimlik', icon: 'fa-glass-cheers' }
+        ];
+
+        const products = [
+            // Lavashlar
+            { id: 1, category: 'lavash', name: 'Lavash Mol go\'shti', desc: 'Mol go\'shti, bodring, pomidor, chipslar, sous', price: 28000, img: '🌯' },
+            { id: 2, category: 'lavash', name: 'Lavash Pishloqli', desc: 'Mol go\'shti, pishloq, sabzavotlar, maxsus sous', price: 32000, img: '🧀' },
+            { id: 3, category: 'lavash', name: 'Lavash Mini', desc: 'Kichik hajmdagi klassik lavash', price: 22000, img: '🌯' },
+            
+            // Donarlar
+            { id: 4, category: 'donar', name: 'Donar Kebab', desc: 'Non, mol go\'shti, bodring, pomidor, sous', price: 25000, img: '🥙' },
+            { id: 5, category: 'donar', name: 'Donar Pishloqli', desc: 'Non, go\'sht, pishloq, sabzavotlar', price: 29000, img: '🥙' },
+
+            // Burgerlar
+            { id: 6, category: 'burger', name: 'Gamburger', desc: 'Kotlet, aysberg, bodring, pomidor, sous', price: 24000, img: '🍔' },
+            { id: 7, category: 'burger', name: 'Chizburger', desc: 'Kotlet, pishloq, aysberg, sous', price: 27000, img: '🍔' },
+            { id: 8, category: 'burger', name: 'Double Burger', desc: 'Ikki qavatli kotlet va pishloq', price: 42000, img: '🍔' },
+
+            // Pizza
+            { id: 9, category: 'pizza', name: 'Pizza Pepperoni', desc: 'Kolbasa, motsarella pishloq, sous', price: 65000, img: '🍕' },
+            { id: 10, category: 'pizza', name: 'Pizza Margarita', desc: 'Pomidor, motsarella, oregano', price: 55000, img: '🍕' },
+
+            // Ichimliklar
+            { id: 11, category: 'drink', name: 'Coca-Cola 0.5', desc: 'Muzdek ichimlik', price: 8000, img: '🥤' },
+            { id: 12, category: 'drink', name: 'Fanta 0.5', desc: 'Muzdek ichimlik', price: 8000, img: '🥤' },
+            { id: 13, category: 'drink', name: 'Suv 0.5', desc: 'Gazlanmagan suv', price: 3000, img: '💧' }
+        ];
+
+        let cart = {}; // { itemId: quantity }
+        let currentCategory = 'all';
+
+        // --- RENDER FUNCTIONS ---
+        function renderCategories() {
+            const container = document.getElementById('category-container');
+            container.innerHTML = categories.map(cat => `
+                <button onclick="filterCategory('${cat.id}')" 
+                        class="px-4 py-2 rounded-full text-sm font-semibold whitespace-nowrap transition-colors flex items-center gap-2
+                        ${currentCategory === cat.id ? 'bg-white text-brand shadow-sm' : 'bg-red-700/50 text-white hover:bg-red-700'}">
+                    <i class="fas ${cat.icon}"></i> ${cat.name}
+                </button>
+            `).join('');
+        }
+
+        function renderProducts() {
+            const container = document.getElementById('products-container');
+            const filtered = currentCategory === 'all' 
+                ? products 
+                : products.filter(p => p.category === currentCategory);
+
+            container.innerHTML = `<div class="grid grid-cols-2 gap-4">
+                ${filtered.map(item => {
+                    const count = cart[item.id] || 0;
+                    return `
+                    <div class="bg-white p-3 rounded-2xl shadow-sm item-card flex flex-col justify-between h-full border border-gray-100">
+                        <div>
+                            <div class="text-4xl text-center mb-2 h-16 flex items-center justify-center bg-gray-50 rounded-xl">${item.img}</div>
+                            <h3 class="font-bold text-gray-800 text-sm leading-tight mb-1">${item.name}</h3>
+                            <p class="text-[10px] text-gray-500 line-clamp-2 mb-2">${item.desc}</p>
+                        </div>
+                        <div class="mt-auto">
+                            <p class="font-bold text-brand mb-2 text-sm">${item.price.toLocaleString()} so'm</p>
+                            
+                            ${count === 0 ? `
+                                <button onclick="addToCart(${item.id})" class="w-full bg-gray-100 text-gray-800 py-2 rounded-xl text-sm font-semibold hover:bg-gray-200 transition-colors">
+                                    Qo'shish
+                                </button>
+                            ` : `
+                                <div class="flex items-center justify-between bg-brand text-white rounded-xl p-1">
+                                    <button onclick="removeFromCart(${item.id})" class="plus-minus-btn w-8 h-7 flex items-center justify-center rounded-lg">-</button>
+                                    <span class="font-bold text-sm">${count}</span>
+                                    <button onclick="addToCart(${item.id})" class="plus-minus-btn w-8 h-7 flex items-center justify-center rounded-lg">+</button>
+                                </div>
+                            `}
+                        </div>
+                    </div>
+                    `
+                }).join('')}
+            </div>`;
+        }
+
+        // --- LOGIC ---
+        function filterCategory(catId) {
+            currentCategory = catId;
+            renderCategories();
+            renderProducts();
+        }
+
+        function addToCart(id) {
+            if (!cart[id]) cart[id] = 0;
+            cart[id]++;
+            updateUI();
+            tg.HapticFeedback.impactOccurred('light');
+        }
+
+        function removeFromCart(id) {
+            if (cart[id]) {
+                cart[id]--;
+                if (cart[id] === 0) delete cart[id];
+            }
+            updateUI();
+            tg.HapticFeedback.impactOccurred('light');
+        }
+
+        function updateUI() {
+            renderProducts();
+            
+            // Calculate Total
+            let total = 0;
+            let itemCount = 0;
+            for (const [id, qty] of Object.entries(cart)) {
+                const product = products.find(p => p.id == id);
+                if (product) {
+                    total += product.price * qty;
+                    itemCount += qty;
+                }
+            }
+
+            document.getElementById('total-price').innerText = total.toLocaleString() + " so'm";
+            
+            const cartBar = document.getElementById('cart-bar');
+            if (itemCount > 0) {
+                cartBar.classList.remove('translate-y-[150%]');
+                cartBar.classList.add('translate-y-0');
+            } else {
+                cartBar.classList.add('translate-y-[150%]');
+                cartBar.classList.remove('translate-y-0');
+            }
+        }
+
+        // --- CHECKOUT ---
+        function openCheckout() {
+            const modal = document.getElementById('checkout-modal');
+            const summary = document.getElementById('cart-summary');
+            
+            // Build Summary
+            let html = '';
+            for (const [id, qty] of Object.entries(cart)) {
+                const product = products.find(p => p.id == id);
+                if(product) {
+                    html += `<li class="flex justify-between">
+                        <span>${product.name} <span class="text-xs font-bold text-brand">x${qty}</span></span>
+                        <span>${(product.price * qty).toLocaleString()}</span>
+                    </li>`;
+                }
+            }
+            summary.innerHTML = html;
+            
+            modal.classList.remove('hidden');
+            setTimeout(() => {
+                document.getElementById('modal-content').classList.remove('translate-y-full');
+            }, 10);
+        }
+
+        function closeCheckout() {
+            const modalContent = document.getElementById('modal-content');
+            modalContent.classList.add('translate-y-full');
+            setTimeout(() => {
+                document.getElementById('checkout-modal').classList.add('hidden');
+            }, 300);
+        }
+
+        function sendOrder() {
+            const name = document.getElementById('userName').value.trim();
+            const phone = document.getElementById('userPhone').value.trim();
+
+            if (name.length < 3) {
+                tg.showAlert("Iltimos, ismingizni to'g'ri kiriting.");
+                return;
+            }
+            if (phone.length < 7) {
+                tg.showAlert("Iltimos, telefon raqamingizni kiriting.");
+                return;
+            }
+
+            // Prepare Data for Bot
+            const itemsList = [];
+            let totalSum = 0;
+
+            for (const [id, qty] of Object.entries(cart)) {
+                const product = products.find(p => p.id == id);
+                if (product) {
+                    itemsList.push({
+                        id: product.id,
+                        name: product.name,
+                        price: product.price,
+                        quantity: qty,
+                        total: product.price * qty
+                    });
+                    totalSum += product.price * qty;
+                }
+            }
+
+            const data = {
+                type: 'order',
+                client: { name, phone },
+                items: itemsList,
+                total_price: totalSum
+            };
+
+            tg.sendData(JSON.stringify(data));
+            tg.close();
+        }
+
+        // Initialize
+        renderCategories();
+        renderProducts();
+
+    </script>
+</body>
+</html>
